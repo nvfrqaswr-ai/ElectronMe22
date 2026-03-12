@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QB-AntiCheat Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   RESET & VARIABLES
+═══════════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --ink:#000913;
+  --ink2:#01101f;
+  --ink3:#021626;
+  --ink4:#041e33;
+  --wire:#07304d;
+  --wire2:#0a4166;
+  --glow:#00c8ff;
+  --glow2:#0099cc;
+  --glow3:#006699;
+  --hot:#ff3b3b;
+  --hot2:#cc2222;
+  --warm:#ffb800;
+  --safe:#00e87a;
+  --text:#c8e8f8;
+  --text2:#6a9ab8;
+  --text3:#2a4a60;
+  --mono:'Share Tech Mono',monospace;
+  --sans:'Tajawal',sans-serif;
+}
+
+/* Noise texture overlay */
+body{
+  font-family:var(--sans);
+  background:var(--ink);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+  cursor:default;
+}
+
+/* Scanlines */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9998;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,transparent 3px,
+    rgba(0,200,255,.012) 3px,rgba(0,200,255,.012) 4px
+  );
+}
+
+/* Corner brackets decoration */
+.corner{position:fixed;width:40px;height:40px;z-index:9997;opacity:.3}
+.corner-tl{top:12px;right:12px;border-top:2px solid var(--glow);border-right:2px solid var(--glow)}
+.corner-tr{top:12px;left:12px;border-top:2px solid var(--glow);border-left:2px solid var(--glow)}
+.corner-bl{bottom:12px;right:12px;border-bottom:2px solid var(--glow);border-right:2px solid var(--glow)}
+.corner-br{bottom:12px;left:12px;border-bottom:2px solid var(--glow);border-left:2px solid var(--glow)}
+
+/* ═══════════════════════════════════════════
+   CONNECT SCREEN
+═══════════════════════════════════════════ */
+#connectScreen{
+  position:fixed;inset:0;z-index:100;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--ink);
+  background-image:
+    radial-gradient(ellipse at 50% 0%,rgba(0,200,255,.06) 0%,transparent 60%),
+    radial-gradient(ellipse at 50% 100%,rgba(0,100,150,.04) 0%,transparent 60%);
+}
+#connectScreen.gone{display:none}
+
+.connect-box{
+  width:420px;
+  padding:48px 40px;
+  position:relative;
+}
+
+/* Animated border */
+.connect-box::before{
+  content:'';position:absolute;inset:0;
+  border:1px solid rgba(0,200,255,.2);
+  border-radius:4px;
+  background:linear-gradient(135deg,rgba(0,20,40,.95),rgba(0,10,25,.98));
+  z-index:-1;
+}
+.connect-box::after{
+  content:'';position:absolute;
+  top:-1px;left:10%;right:10%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--glow),transparent);
+  animation:scanTop 3s ease-in-out infinite;
+}
+@keyframes scanTop{0%,100%{opacity:.3;left:10%}50%{opacity:1;left:5%}}
+
+.cb-logo{
+  display:flex;align-items:center;gap:14px;
+  margin-bottom:36px;
+}
+.cb-shield{
+  width:52px;height:52px;
+  position:relative;display:flex;align-items:center;justify-content:center;
+}
+.cb-shield svg{width:100%;height:100%;filter:drop-shadow(0 0 12px rgba(0,200,255,.5))}
+.cb-titles{flex:1}
+.cb-name{
+  font-size:20px;font-weight:900;letter-spacing:.05em;
+  color:#fff;text-transform:uppercase;
+  text-shadow:0 0 20px rgba(0,200,255,.4);
+}
+.cb-sub{font-size:11px;color:var(--text3);font-family:var(--mono);letter-spacing:.1em;margin-top:2px}
+
+.cb-status{
+  display:flex;align-items:center;gap:8px;
+  margin-bottom:28px;
+  padding:8px 12px;
+  background:rgba(0,200,255,.04);
+  border:1px solid rgba(0,200,255,.08);
+  border-radius:3px;
+}
+.cb-dot{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
+.cb-dot.connecting{background:var(--warm);box-shadow:0 0 8px var(--warm)}
+.cb-dot.ok{background:var(--safe);box-shadow:0 0 8px var(--safe);animation:none}
+.cb-dot.err{background:var(--hot);box-shadow:0 0 8px var(--hot);animation:none}
+.cb-status-txt{font-size:12px;color:var(--text2);font-family:var(--mono)}
+
+.field-label{
+  font-size:10px;font-weight:700;color:var(--text3);
+  letter-spacing:.12em;text-transform:uppercase;
+  margin-bottom:7px;margin-top:16px;
+  display:flex;align-items:center;gap:6px;
+}
+.field-label::before{content:'▸';color:var(--glow);font-size:8px}
+
+.cb-input{
+  width:100%;padding:12px 16px;
+  background:rgba(0,200,255,.03);
+  border:1px solid var(--wire);
+  color:var(--text);
+  font-family:var(--mono);font-size:13px;
+  outline:none;border-radius:3px;
+  transition:border-color .2s,box-shadow .2s,background .2s;
+  direction:ltr;
+}
+.cb-input:focus{
+  border-color:var(--glow2);
+  background:rgba(0,200,255,.06);
+  box-shadow:0 0 0 3px rgba(0,200,255,.08),inset 0 0 20px rgba(0,200,255,.02);
+}
+.cb-input::placeholder{color:var(--text3)}
+
+.cb-btn{
+  width:100%;margin-top:24px;padding:14px;
+  background:transparent;
+  border:1px solid var(--glow2);
+  color:var(--glow);
+  font-family:var(--sans);font-size:14px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;
+  cursor:pointer;border-radius:3px;
+  position:relative;overflow:hidden;
+  transition:all .2s;
+}
+.cb-btn::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,200,255,.08),transparent);
+  opacity:0;transition:opacity .2s;
+}
+.cb-btn:hover::before{opacity:1}
+.cb-btn:hover{box-shadow:0 0 25px rgba(0,200,255,.2),inset 0 0 20px rgba(0,200,255,.05)}
+.cb-btn:active{transform:scale(.99)}
+.cb-btn.loading{pointer-events:none;opacity:.7}
+
+.cb-err{
+  margin-top:12px;text-align:center;
+  font-size:12px;font-family:var(--mono);color:var(--hot);
+  min-height:18px;
+}
+
+.cb-hint{
+  margin-top:20px;text-align:center;
+  font-size:11px;color:var(--text3);
+  line-height:1.7;
+}
+.cb-hint code{
+  background:rgba(0,200,255,.06);
+  border:1px solid rgba(0,200,255,.1);
+  padding:1px 6px;border-radius:2px;
+  font-family:var(--mono);color:var(--glow2);font-size:10px;
+}
+
+/* ═══════════════════════════════════════════
+   MAIN APP
+═══════════════════════════════════════════ */
+#app{display:none;height:100vh;flex-direction:column}
+#app.on{display:flex}
+
+/* TOP BAR */
+.topbar{
+  height:50px;flex-shrink:0;
+  background:rgba(0,10,20,.9);
+  border-bottom:1px solid var(--wire);
+  display:flex;align-items:center;
+  padding:0 20px;gap:16px;
+  backdrop-filter:blur(10px);
+  position:relative;
+}
+.topbar::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--glow3),transparent);
+  opacity:.5;
+}
+.tb-logo{
+  display:flex;align-items:center;gap:10px;
+  padding-left:14px;border-left:1px solid var(--wire);
+}
+.tb-shield{font-size:18px;filter:drop-shadow(0 0 8px rgba(0,200,255,.6))}
+.tb-name{font-size:13px;font-weight:900;color:#fff;letter-spacing:.06em;text-transform:uppercase}
+.tb-ver{font-size:9px;color:var(--text3);font-family:var(--mono)}
+
+.tb-mid{flex:1;display:flex;align-items:center;gap:6px;padding:0 16px}
+.tb-tag{
+  padding:3px 10px;border-radius:2px;
+  font-size:10px;font-weight:700;font-family:var(--mono);
+  letter-spacing:.08em;text-transform:uppercase;
+}
+.tb-tag.g{background:rgba(0,232,122,.1);color:var(--safe);border:1px solid rgba(0,232,122,.2)}
+.tb-tag.r{background:rgba(255,59,59,.1);color:var(--hot);border:1px solid rgba(255,59,59,.2)}
+.tb-tag.y{background:rgba(255,184,0,.1);color:var(--warm);border:1px solid rgba(255,184,0,.2)}
+.tb-tag.b{background:rgba(0,200,255,.08);color:var(--glow);border:1px solid rgba(0,200,255,.15)}
+
+.tb-server{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.tb-time{font-size:11px;color:var(--text3);font-family:var(--mono);margin-right:auto}
+
+.tb-btn{
+  padding:6px 14px;border-radius:2px;
+  font-size:11px;font-weight:700;cursor:pointer;
+  font-family:var(--sans);letter-spacing:.05em;
+  transition:all .15s;border:1px solid;
+}
+.tb-ghost{background:transparent;border-color:var(--wire);color:var(--text2)}
+.tb-ghost:hover{border-color:var(--glow3);color:var(--glow)}
+.tb-danger{background:rgba(255,59,59,.08);border-color:rgba(255,59,59,.2);color:#ff7070}
+.tb-danger:hover{background:rgba(255,59,59,.15)}
+
+/* BODY */
+.body{flex:1;display:flex;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{
+  width:200px;flex-shrink:0;
+  background:rgba(0,8,18,.8);
+  border-left:1px solid var(--wire);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+.sb-section{padding:6px;flex:1;overflow-y:auto}
+.sb-section::-webkit-scrollbar{width:2px}
+.sb-section::-webkit-scrollbar-thumb{background:var(--wire)}
+
+.sb-group{margin-bottom:4px}
+.sb-label{
+  font-size:9px;font-weight:700;color:var(--text3);
+  letter-spacing:.15em;text-transform:uppercase;
+  padding:10px 10px 5px;font-family:var(--mono);
+}
+.sb-item{
+  display:flex;align-items:center;gap:9px;
+  padding:8px 10px;border-radius:2px;
+  cursor:pointer;font-size:12.5px;font-weight:500;color:var(--text2);
+  margin-bottom:1px;transition:all .12s;
+  border:1px solid transparent;position:relative;
+  white-space:nowrap;
+}
+.sb-item:hover{background:rgba(0,200,255,.04);color:var(--text)}
+.sb-item.on{
+  background:rgba(0,200,255,.07);color:var(--glow);
+  border-color:rgba(0,200,255,.12);
+}
+.sb-item.on::before{
+  content:'';position:absolute;right:-1px;top:20%;bottom:20%;
+  width:2px;background:var(--glow);
+  box-shadow:0 0 8px var(--glow);border-radius:2px;
+}
+.sb-ico{font-size:14px;width:18px;text-align:center;flex-shrink:0}
+.sb-badge{
+  margin-right:auto;font-size:9px;font-weight:700;font-family:var(--mono);
+  padding:1px 6px;border-radius:2px;
+}
+.sb-badge.r{background:rgba(255,59,59,.15);color:var(--hot)}
+.sb-badge.g{background:rgba(0,232,122,.12);color:var(--safe)}
+
+.sb-foot{
+  padding:10px;border-top:1px solid var(--wire);
+  background:rgba(0,5,12,.5);
+}
+.live-pill{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 10px;border-radius:2px;
+  background:rgba(0,232,122,.04);border:1px solid rgba(0,232,122,.1);
+}
+.live-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--safe);box-shadow:0 0 6px var(--safe);
+  animation:livepulse 2s infinite;
+}
+@keyframes livepulse{0%,100%{opacity:1}50%{opacity:.3}}
+.live-txt{font-size:11px;color:var(--safe);font-weight:700;font-family:var(--mono)}
+.live-count{margin-right:auto;font-family:var(--mono);font-size:11px;color:var(--safe)}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:18px;background:var(--ink2)}
+.content::-webkit-scrollbar{width:4px}
+.content::-webkit-scrollbar-thumb{background:var(--wire);border-radius:2px}
+.page{display:none}.page.on{display:block}
+
+/* ── STATS ROW ── */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;margin-bottom:18px}
+.stat{
+  background:var(--ink3);
+  border:1px solid var(--wire);
+  border-radius:3px;padding:14px 16px;
+  position:relative;overflow:hidden;
+  transition:border-color .2s;cursor:default;
+}
+.stat::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;opacity:.6}
+.stat:hover{border-color:var(--wire2)}
+.stat-r::after{background:linear-gradient(90deg,transparent,var(--hot),transparent)}
+.stat-b::after{background:linear-gradient(90deg,transparent,var(--glow),transparent)}
+.stat-g::after{background:linear-gradient(90deg,transparent,var(--safe),transparent)}
+.stat-y::after{background:linear-gradient(90deg,transparent,var(--warm),transparent)}
+.stat-lbl{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px;font-family:var(--mono)}
+.stat-v{font-size:28px;font-weight:900;font-family:var(--mono);line-height:1}
+.stat-r .stat-v{color:var(--hot);text-shadow:0 0 20px rgba(255,59,59,.3)}
+.stat-b .stat-v{color:var(--glow);text-shadow:0 0 20px rgba(0,200,255,.3)}
+.stat-g .stat-v{color:var(--safe);text-shadow:0 0 20px rgba(0,232,122,.3)}
+.stat-y .stat-v{color:var(--warm);text-shadow:0 0 20px rgba(255,184,0,.3)}
+.stat-s{font-size:10px;color:var(--text3);margin-top:4px}
+
+/* ── SECTION HEAD ── */
+.sec{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sec-title{
+  font-size:12px;font-weight:700;color:var(--text2);
+  letter-spacing:.08em;text-transform:uppercase;font-family:var(--mono);
+  display:flex;align-items:center;gap:8px;
+}
+.sec-title::before{content:'//';color:var(--glow3);font-size:10px}
+
+/* ── CARD ── */
+.card{
+  background:var(--ink3);border:1px solid var(--wire);
+  border-radius:3px;overflow:hidden;margin-bottom:14px;
+}
+.card-h{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;border-bottom:1px solid var(--wire);
+  background:rgba(0,200,255,.02);
+}
+.card-title{font-size:11px;font-weight:700;color:var(--text2);font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+
+/* ── TABLE ── */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{padding:8px 13px;text-align:right;font-size:9px;font-weight:700;color:var(--text3);border-bottom:1px solid var(--wire);text-transform:uppercase;letter-spacing:.08em;font-family:var(--mono)}
+.tbl td{padding:10px 13px;font-size:12px;border-bottom:1px solid rgba(0,200,255,.04);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:rgba(0,200,255,.025)}
+.te{text-align:center;padding:36px;color:var(--text3);font-size:12px;font-family:var(--mono)}
+
+/* ── BADGE ── */
+.bx{display:inline-flex;align-items:center;padding:2px 8px;border-radius:2px;font-size:10px;font-weight:700;font-family:var(--mono);white-space:nowrap}
+.br{background:rgba(255,59,59,.1);color:#ff7070;border:1px solid rgba(255,59,59,.2)}
+.bg{background:rgba(0,232,122,.08);color:#00e87a;border:1px solid rgba(0,232,122,.15)}
+.bb{background:rgba(0,200,255,.07);color:var(--glow);border:1px solid rgba(0,200,255,.15)}
+.by{background:rgba(255,184,0,.08);color:var(--warm);border:1px solid rgba(255,184,0,.15)}
+.bp{background:rgba(180,100,255,.08);color:#c084fc;border:1px solid rgba(180,100,255,.15)}
+.bgr{background:rgba(40,60,80,.3);color:var(--text3);border:1px solid var(--wire)}
+
+/* ── FILTER BAR ── */
+.fbar{
+  display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;
+  background:var(--ink3);border:1px solid var(--wire);border-radius:3px;padding:8px 12px;
+}
+.fsrch{flex:1;min-width:160px;background:transparent;border:none;color:var(--text);font-size:12px;font-family:var(--mono);outline:none}
+.fsrch::placeholder{color:var(--text3)}
+.fsep{width:1px;background:var(--wire);align-self:stretch}
+.ftabs{display:flex;gap:3px}
+.ftab{padding:4px 10px;border-radius:2px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid transparent;color:var(--text3);background:transparent;font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase;transition:all .12s}
+.ftab:hover{color:var(--text)}
+.ftab.on{background:rgba(0,200,255,.1);color:var(--glow);border-color:rgba(0,200,255,.2)}
+
+/* ── BUTTONS ── */
+.btn{padding:6px 14px;border-radius:2px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);transition:all .12s;border:1px solid;letter-spacing:.04em;display:inline-flex;align-items:center;gap:5px}
+.btn-ghost{background:transparent;border-color:var(--wire);color:var(--text2)}
+.btn-ghost:hover{border-color:var(--glow3);color:var(--glow)}
+.btn-glow{background:rgba(0,200,255,.07);border-color:rgba(0,200,255,.2);color:var(--glow)}
+.btn-glow:hover{background:rgba(0,200,255,.14)}
+.btn-hot{background:rgba(255,59,59,.08);border-color:rgba(255,59,59,.2);color:#ff7070}
+.btn-hot:hover{background:rgba(255,59,59,.16)}
+.btn-safe{background:rgba(0,232,122,.07);border-color:rgba(0,232,122,.18);color:var(--safe)}
+.btn-safe:hover{background:rgba(0,232,122,.14)}
+.btn-warn{background:rgba(255,184,0,.07);border-color:rgba(255,184,0,.18);color:var(--warm)}
+.btn-warn:hover{background:rgba(255,184,0,.14)}
+.btn-sm{padding:4px 9px;font-size:10px}
+.btn-full{width:100%;justify-content:center;padding:12px}
+
+/* ── MONITOR GRID ── */
+.mgrid{display:grid;gap:5px}
+.mg9{grid-template-columns:repeat(3,1fr)}
+.mg16{grid-template-columns:repeat(4,1fr)}
+.mg25{grid-template-columns:repeat(5,1fr)}
+.mcell{background:var(--ink4);border:1px solid var(--wire);border-radius:3px;overflow:hidden;cursor:pointer;position:relative;aspect-ratio:16/9;transition:border-color .2s}
+.mcell:hover{border-color:var(--glow3)}
+.mcell.hot{border-color:rgba(255,59,59,.5)!important;box-shadow:0 0 10px rgba(255,59,59,.1)}
+.mscreen{width:100%;height:100%;background:linear-gradient(135deg,#01080f,#010d18);position:relative;overflow:hidden}
+.mimg{width:100%;height:100%;object-fit:cover}
+.mnoss{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text3);font-size:9px;font-family:var(--mono);gap:4px;text-transform:uppercase;letter-spacing:.05em}
+.mcorn{font-size:16px;opacity:.15}
+.mtag{position:absolute;top:5px;right:5px;background:rgba(0,0,0,.82);border-radius:2px;padding:2px 7px;font-size:9px;font-weight:700;color:var(--text);border:1px solid rgba(255,255,255,.07);font-family:var(--mono)}
+.mtag.dead{background:rgba(255,59,59,.6);color:#fff}
+.mtag.hot{background:rgba(255,59,59,.8);color:#fff;animation:hotp .8s ease infinite}
+@keyframes hotp{0%,100%{opacity:1}50%{opacity:.6}}
+.mssb{position:absolute;top:5px;left:5px;width:21px;height:21px;border-radius:2px;background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:9px;cursor:pointer;transition:all .2s}
+.mssb:hover{background:rgba(0,200,255,.5);border-color:rgba(0,200,255,.4)}
+.minfo{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,.9));padding:14px 7px 5px;display:flex;justify-content:space-between;align-items:flex-end}
+.mhp{display:flex;align-items:center;gap:3px}
+.mhpbar{width:30px;height:2px;background:rgba(255,255,255,.1);border-radius:1px;overflow:hidden}
+.mhpfill{height:100%;border-radius:1px;transition:width .5s}
+
+/* ── MAP ── */
+.maplayout{display:flex;gap:10px;height:calc(100vh - 86px)}
+.mapwrap{flex:1;position:relative;background:var(--ink4);border:1px solid var(--wire);border-radius:3px;overflow:hidden}
+.mapsb{width:200px;flex-shrink:0;background:var(--ink3);border:1px solid var(--wire);border-radius:3px;overflow-y:auto}
+.mapsb::-webkit-scrollbar{width:2px}
+.mapsb::-webkit-scrollbar-thumb{background:var(--wire)}
+.mrow{display:flex;align-items:center;gap:7px;padding:9px 11px;border-bottom:1px solid rgba(0,200,255,.04);cursor:pointer;transition:background .12s}
+.mrow:hover{background:rgba(0,200,255,.04)}
+.mdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.mmap-tip{position:absolute;z-index:50;pointer-events:none;background:rgba(0,10,20,.95);border:1px solid var(--wire2);border-radius:3px;padding:9px 13px;font-size:11px;white-space:nowrap;box-shadow:0 8px 25px rgba(0,0,0,.5);display:none;font-family:var(--mono)}
+
+/* ── FORM ── */
+.form-box{background:var(--ink3);border:1px solid var(--wire);border-radius:3px;padding:22px;max-width:480px}
+.form-lbl{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px;margin-top:14px;font-family:var(--mono)}
+.form-input{width:100%;padding:10px 13px;background:rgba(0,200,255,.03);border:1px solid var(--wire);color:var(--text);font-size:12.5px;font-family:var(--mono);outline:none;border-radius:2px;transition:border-color .2s}
+.form-input:focus{border-color:var(--glow3)}
+.form-input::placeholder{color:var(--text3)}
+.form-select{width:100%;padding:10px 13px;margin-bottom:12px;background:rgba(0,0,0,.4);border:1px solid var(--wire);color:var(--text);font-size:12px;font-family:var(--mono);outline:none;border-radius:2px}
+.warn-box{padding:10px 13px;background:rgba(255,59,59,.05);border:1px solid rgba(255,59,59,.12);border-radius:2px;font-size:11px;color:#ff7070;font-family:var(--mono);margin-top:12px}
+
+/* ── HP BAR ── */
+.hpbar{width:100%;height:3px;background:rgba(255,255,255,.06);border-radius:1px;overflow:hidden;margin-top:3px}
+.hpfill{height:100%;border-radius:1px;transition:width .5s}
+
+/* ── MODALS ── */
+.mbg{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.85);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:20px}
+.mbg.on{display:flex}
+.modal{background:var(--ink3);border:1px solid var(--wire2);border-radius:3px;padding:26px;width:min(400px,100%);box-shadow:0 0 60px rgba(0,0,0,.6),0 0 100px rgba(0,200,255,.04)}
+.modal-t{font-size:15px;font-weight:800;margin-bottom:6px;letter-spacing:.03em}
+.modal-s{font-size:12px;color:var(--text2);margin-bottom:18px;line-height:1.7;font-family:var(--mono)}
+.modal-act{display:flex;gap:8px;margin-top:10px}
+.modal-act .btn{flex:1;padding:11px;justify-content:center}
+
+/* ── LIGHTBOX ── */
+.lb{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.95);display:none;align-items:center;justify-content:center;padding:20px}
+.lb.on{display:flex}
+.lbinner{position:relative;max-width:900px;width:100%}
+.lbimg{width:100%;border-radius:3px;border:1px solid var(--wire2);box-shadow:0 0 60px rgba(0,200,255,.08)}
+.lbclose{position:absolute;top:-13px;right:-13px;width:28px;height:28px;border-radius:50%;background:var(--ink3);border:1px solid var(--wire);color:var(--text2);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;font-family:var(--mono)}
+.lbclose:hover{border-color:var(--hot);color:var(--hot)}
+.lbmeta{display:flex;justify-content:space-between;margin-top:10px}
+
+/* ── TOAST ── */
+.toasts{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:999;display:flex;flex-direction:column;gap:5px;pointer-events:none}
+.toast{padding:9px 18px;border-radius:2px;font-size:12px;font-weight:700;font-family:var(--mono);box-shadow:0 8px 30px rgba(0,0,0,.5);animation:tin .25s ease;white-space:nowrap;letter-spacing:.04em}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.t-ok{background:rgba(0,232,122,.1);border:1px solid rgba(0,232,122,.25);color:var(--safe)}
+.t-er{background:rgba(255,59,59,.1);border:1px solid rgba(255,59,59,.25);color:var(--hot)}
+.t-in{background:rgba(0,200,255,.08);border:1px solid rgba(0,200,255,.2);color:var(--glow)}
+.t-wn{background:rgba(255,184,0,.08);border:1px solid rgba(255,184,0,.2);color:var(--warm)}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-track{background:var(--ink)}::-webkit-scrollbar-thumb{background:var(--wire);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- CORNER BRACKETS -->
+<div class="corner corner-tl"></div>
+<div class="corner corner-tr"></div>
+<div class="corner corner-bl"></div>
+<div class="corner corner-br"></div>
+
+<!-- ══════════════════════════════════════
+     CONNECT SCREEN
+══════════════════════════════════════ -->
+<div id="connectScreen">
+  <div class="connect-box">
+    <div class="cb-logo">
+      <div class="cb-shield">
+        <svg viewBox="0 0 52 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M26 2L4 12V30C4 43.5 14 55.5 26 58C38 55.5 48 43.5 48 30V12L26 2Z" stroke="#00c8ff" stroke-width="1.5" fill="rgba(0,200,255,0.05)"/>
+          <path d="M26 10L10 18V30C10 40 17.5 49 26 51.5C34.5 49 42 40 42 30V18L26 10Z" stroke="rgba(0,200,255,0.3)" stroke-width="1" fill="rgba(0,200,255,0.03)"/>
+          <text x="26" y="36" text-anchor="middle" font-size="18" font-weight="900" fill="#00c8ff" font-family="Arial">AC</text>
+        </svg>
+      </div>
+      <div class="cb-titles">
+        <div class="cb-name">QB-AntiCheat</div>
+        <div class="cb-sub">CONTROL PANEL // v2.0</div>
+      </div>
+    </div>
+
+    <div class="cb-status">
+      <div class="cb-dot" id="cdot"></div>
+      <div class="cb-status-txt" id="cstatus">في انتظار الاتصال...</div>
+    </div>
+
+    <div class="field-label">عنوان السيرفر</div>
+    <input class="cb-input" id="serverIP" placeholder="185.123.45.67:30120" dir="ltr" value="">
+
+    <div class="field-label">كلمة المرور</div>
+    <input class="cb-input" id="serverPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doConnect()">
+
+    <button class="cb-btn" id="connectBtn" onclick="doConnect()">
+      ▶ &nbsp; اتصال بالسيرفر
+    </button>
+    <div class="cb-err" id="cerr"></div>
+
+    <div class="cb-hint">
+      الرابط يكون: <code>http://IP:30120/ElectronMe/panel</code><br>
+      أدخل فقط الـ IP والبورت بدون http://
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MAIN APP
+══════════════════════════════════════ -->
+<div id="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="tb-logo">
+      <div class="tb-shield">🛡️</div>
+      <div>
+        <div class="tb-name">AntiCheat Panel</div>
+        <div class="tb-ver">QB-CORE // LIVE</div>
+      </div>
+    </div>
+    <div class="tb-mid">
+      <span class="tb-tag g">● ONLINE</span>
+      <span class="tb-server" id="tbServer">—</span>
+    </div>
+    <div class="tb-time" id="tbTime">—</div>
+    <button class="tb-btn tb-ghost" onclick="refreshAll()">↺ تحديث</button>
+    <button class="tb-btn tb-danger" onclick="disconnect()">✕ قطع الاتصال</button>
+  </div>
+
+  <!-- BODY -->
+  <div class="body">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sb-section">
+        <div class="sb-group">
+          <div class="sb-label">// MAIN</div>
+          <div class="sb-item on" onclick="nav('dashboard',this)"><span class="sb-ico">◈</span>لوحة التحكم</div>
+          <div class="sb-item" onclick="nav('players',this)"><span class="sb-ico">◉</span>اللاعبين<span class="sb-badge g" id="sOnline">0</span></div>
+        </div>
+        <div class="sb-group">
+          <div class="sb-label">// MONITOR</div>
+          <div class="sb-item" onclick="nav('monitoring',this)"><span class="sb-ico">▣</span>مراقبة مباشرة</div>
+          <div class="sb-item" onclick="nav('map',this)"><span class="sb-ico">◎</span>الخريطة</div>
+        </div>
+        <div class="sb-group">
+          <div class="sb-label">// SECURITY</div>
+          <div class="sb-item" onclick="nav('bans',this)"><span class="sb-ico">⊗</span>البانات<span class="sb-badge r" id="sBans">0</span></div>
+          <div class="sb-item" onclick="nav('manualban',this)"><span class="sb-ico">⊘</span>باند يدوي</div>
+        </div>
+        <div class="sb-group">
+          <div class="sb-label">// SYSTEM</div>
+          <div class="sb-item" onclick="disconnect()"><span class="sb-ico">⏻</span>قطع الاتصال</div>
+        </div>
+      </div>
+      <div class="sb-foot">
+        <div class="live-pill">
+          <div class="live-dot"></div>
+          <div class="live-txt">LIVE</div>
+          <div class="live-count" id="liveCount">— لاعب</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- ── DASHBOARD ── -->
+      <div class="page on" id="page-dashboard">
+        <div class="stats-row">
+          <div class="stat stat-r"><div class="stat-lbl">TOTAL_BANS</div><div class="stat-v" id="dTotal">—</div><div class="stat-s">منذ بداية السيرفر</div></div>
+          <div class="stat stat-r"><div class="stat-lbl">ACTIVE_BANS</div><div class="stat-v" id="dActive">—</div><div class="stat-s">نشط الآن</div></div>
+          <div class="stat stat-y"><div class="stat-lbl">TODAY_BANS</div><div class="stat-v" id="dToday">—</div><div class="stat-s">آخر 24 ساعة</div></div>
+          <div class="stat stat-b"><div class="stat-lbl">AUTO_DETECT</div><div class="stat-v" id="dAuto">—</div><div class="stat-s">أنتيشيت تلقائي</div></div>
+          <div class="stat stat-g"><div class="stat-lbl">ONLINE_NOW</div><div class="stat-v" id="dOnline">—</div><div class="stat-s">لاعب متصل</div></div>
+        </div>
+        <div class="sec"><div class="sec-title">RECENT_BANS</div></div>
+        <div class="card">
+          <table class="tbl"><thead><tr><th>ID</th><th>اللاعب</th><th>الكشف</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead>
+          <tbody id="recentBans"><tr><td colspan="6" class="te">// جاري التحميل...</td></tr></tbody></table>
+        </div>
+      </div>
+
+      <!-- ── MONITORING ── -->
+      <div class="page" id="page-monitoring">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <span style="font-size:10px;color:var(--text3);font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase">GRID_SIZE:</span>
+          <button class="btn btn-glow btn-sm on" onclick="setGrid(9,this)">9</button>
+          <button class="btn btn-ghost btn-sm" onclick="setGrid(16,this)">16</button>
+          <button class="btn btn-ghost btn-sm" onclick="setGrid(25,this)">25</button>
+          <button class="btn btn-ghost btn-sm" style="margin-right:auto" onclick="refreshAll()">↺ تحديث الصور</button>
+          <span style="font-size:10px;color:var(--text3);font-family:var(--mono)" id="monCount">0 لاعب</span>
+        </div>
+        <div class="mgrid mg9" id="monGrid"></div>
+      </div>
+
+      <!-- ── MAP ── -->
+      <div class="page" id="page-map">
+        <div class="maplayout">
+          <div class="mapwrap" id="mapWrap">
+            <svg style="width:100%;height:100%" viewBox="0 0 500 500">
+              <rect width="500" height="500" fill="#01080f"/>
+              <!-- GTA V island shape -->
+              <path d="M80,60 Q120,40 180,50 Q250,45 310,60 Q370,70 400,90 Q430,120 440,160 Q450,200 445,240 Q440,280 420,310 Q400,340 370,360 Q340,380 300,390 Q270,400 240,410 Q200,420 170,415 Q140,408 120,395 Q100,380 90,355 Q75,325 70,290 Q62,250 65,210 Q68,170 75,130 Q78,95 80,60Z" fill="#0a1a0a" stroke="#122212" stroke-width="1"/>
+              <!-- City zone -->
+              <path d="M200,280 Q232,263 272,268 Q302,273 317,293 Q323,315 308,337 Q287,352 257,354 Q226,352 210,335 Q197,315 200,280Z" fill="#010f1e" stroke="#07243a" stroke-width="0.8"/>
+              <!-- Roads -->
+              <line x1="80" y1="200" x2="420" y2="300" stroke="#060e18" stroke-width="2"/>
+              <line x1="200" y1="90" x2="285" y2="405" stroke="#060e18" stroke-width="2"/>
+              <line x1="140" y1="300" x2="390" y2="245" stroke="#060e18" stroke-width="1.5"/>
+              <!-- Water -->
+              <ellipse cx="175" cy="182" rx="32" ry="18" fill="#010a14" stroke="#071828" stroke-width="0.8"/>
+              <!-- Mountains -->
+              <polygon points="125,125 158,82 192,125" fill="#0c190c" stroke="#142814" stroke-width="0.8"/>
+              <polygon points="95,155 138,100 182,155" fill="#091509" stroke="#142814" stroke-width="0.8"/>
+              <polygon points="348,88 382,52 415,88" fill="#0c190c" stroke="#142814" stroke-width="0.8"/>
+              <!-- Labels -->
+              <text x="255" y="313" text-anchor="middle" fill="#07243a" font-size="8" font-family="Share Tech Mono" font-weight="700">LOS_SANTOS</text>
+              <text x="150" y="188" text-anchor="middle" fill="#040f1a" font-size="6" font-family="Share Tech Mono">ALAMO_SEA</text>
+              <!-- Grid -->
+              <g opacity="0.04" stroke="#00c8ff" stroke-width="0.3">
+                <line x1="0" y1="100" x2="500" y2="100"/><line x1="0" y1="200" x2="500" y2="200"/><line x1="0" y1="300" x2="500" y2="300"/><line x1="0" y1="400" x2="500" y2="400"/>
+                <line x1="100" y1="0" x2="100" y2="500"/><line x1="200" y1="0" x2="200" y2="500"/><line x1="300" y1="0" x2="300" y2="500"/><line x1="400" y1="0" x2="400" y2="500"/>
+              </g>
+              <!-- Scan line animation -->
+              <line id="scanLine" x1="0" y1="0" x2="500" y2="0" stroke="rgba(0,200,255,0.15)" stroke-width="1">
+                <animateTransform attributeName="transform" type="translate" from="0,0" to="0,500" dur="4s" repeatCount="indefinite"/>
+              </line>
+            </svg>
+            <div id="mapDots" style="position:absolute;inset:0;pointer-events:none"></div>
+            <div class="mmap-tip" id="mapTip"></div>
+          </div>
+          <div class="mapsb" id="mapSb">
+            <div style="padding:9px;border-bottom:1px solid rgba(0,200,255,.06);font-size:9px;font-weight:700;color:var(--text3);font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase">// PLAYERS_ON_MAP</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PLAYERS ── -->
+      <div class="page" id="page-players">
+        <div id="pdPanel" style="display:none;margin-bottom:14px"></div>
+        <div class="fbar"><input class="fsrch" id="psrch" placeholder="// SEARCH_PLAYER..." oninput="renderPlayers()"></div>
+        <div class="card">
+          <table class="tbl">
+            <thead><tr><th>ID</th><th>اللاعب</th><th>HP</th><th>ARMOR</th><th>WEAPON</th><th>VEHICLE</th><th>PING</th><th>ACTIONS</th></tr></thead>
+            <tbody id="playersTable"><tr><td colspan="8" class="te">// جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── BANS ── -->
+      <div class="page" id="page-bans">
+        <div class="fbar">
+          <input class="fsrch" id="bsrch" placeholder="// SEARCH_BANS..." oninput="renderBans()">
+          <div class="fsep"></div>
+          <div class="ftabs">
+            <button class="ftab on" onclick="setBF('all',this)">ALL</button>
+            <button class="ftab" onclick="setBF('active',this)">ACTIVE</button>
+            <button class="ftab" onclick="setBF('expired',this)">EXPIRED</button>
+            <button class="ftab" onclick="setBF('auto',this)">AUTO</button>
+            <button class="ftab" onclick="setBF('manual',this)">MANUAL</button>
+          </div>
+        </div>
+        <div class="card">
+          <table class="tbl">
+            <thead><tr><th>#</th><th>اللاعب</th><th>DETECT</th><th>REASON</th><th>LICENSE</th><th>DISCORD</th><th>BY</th><th>DATE</th><th>STATUS</th><th>ACTION</th></tr></thead>
+            <tbody id="bansTable"><tr><td colspan="10" class="te">// جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── MANUAL BAN ── -->
+      <div class="page" id="page-manualban">
+        <div class="sec" style="margin-bottom:14px"><div class="sec-title">EXECUTE_BAN</div></div>
+        <div class="form-box">
+          <div style="display:flex;gap:6px;margin-bottom:14px">
+            <button class="ftab on" id="bto" onclick="setBT('online',this)">▶ ONLINE PLAYER</button>
+            <button class="ftab" id="btf" onclick="setBT('offline',this)">▷ OFFLINE (LICENSE)</button>
+          </div>
+          <div id="bof">
+            <div class="form-lbl">SELECT_PLAYER</div>
+            <select class="form-select" id="bps"><option value="">-- اختر لاعب --</option></select>
+          </div>
+          <div id="bff" style="display:none">
+            <div class="form-lbl">LICENSE_ID</div>
+            <input class="form-input" id="blic" placeholder="license:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" dir="ltr" style="margin-bottom:8px">
+            <div class="form-lbl">PLAYER_NAME</div>
+            <input class="form-input" id="bnm" placeholder="اسم اللاعب" style="margin-bottom:0">
+          </div>
+          <div class="form-lbl">BAN_REASON</div>
+          <input class="form-input" id="breason" placeholder="مثال: Godmode / Speedhack / Noclip" style="margin-bottom:0">
+          <div class="warn-box">⚠ PERMANENT_BAN — لا يمكن التراجع إلا من قائمة البانات</div>
+          <button class="btn btn-hot btn-full" style="margin-top:14px" onclick="doManualBan()">⊗ EXECUTE BAN</button>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /body -->
+</div><!-- /app -->
+
+<!-- UNBAN MODAL -->
+<div class="mbg" id="unbanMod">
+  <div class="modal">
+    <div class="modal-t">🔓 UNBAN_PLAYER</div>
+    <div class="modal-s" id="unbanTxt"></div>
+    <div class="modal-act">
+      <button class="btn btn-safe" onclick="confirmUnban()">✓ تأكيد رفع الباند</button>
+      <button class="btn btn-ghost" onclick="closeMod('unbanMod')">✕ إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- KICK MODAL -->
+<div class="mbg" id="kickMod">
+  <div class="modal">
+    <div class="modal-t">👢 KICK_PLAYER</div>
+    <div class="modal-s" id="kickTxt"></div>
+    <input class="form-input" id="kickReason" placeholder="// سبب الكيك..." style="margin-bottom:0">
+    <div class="modal-act">
+      <button class="btn btn-warn" onclick="confirmKick()">▶ كيك</button>
+      <button class="btn btn-ghost" onclick="closeMod('kickMod')">✕ إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lb" id="lb" onclick="if(event.target===this)closeLB()">
+  <div class="lbinner">
+    <div class="lbclose" onclick="closeLB()">✕</div>
+    <img class="lbimg" id="lbimg" src="" alt="">
+    <div class="lbmeta">
+      <span style="color:var(--text2);font-size:12px;font-family:var(--mono)" id="lbname"></span>
+      <a id="lblink" href="#" target="_blank" style="color:var(--glow);font-size:11px;font-family:var(--mono)">OPEN_EXTERNAL ↗</a>
+    </div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//   CONFIG
+// ══════════════════════════════════════════════════════
+let BASE = '';
+let TOKEN = '';
+let allBans = [], monData = [], allPlayers = [];
+let banFilter = 'all', banType = 'online';
+let pendingUnban = null, pendingKick = null;
+let gridSize = 9;
+let refreshTimer = null;
+
+const DL = {godmode:'GODMODE',speedhack:'SPEEDHACK',noclip:'NOCLIP',weaponspawn:'WEAPON_SPAWN',vehiclespawn:'VEH_SPAWN',explosion:'EXPLOSION',teleport:'TELEPORT',superjump:'SUPERJUMP',invisibility:'INVISIBLE',spectate:'SPECTATE',entityspam:'ENTITY_SPAM',resourceinject:'RES_INJECT',manual:'MANUAL'};
+const DC = {godmode:'br',speedhack:'by',noclip:'br',weaponspawn:'br',vehiclespawn:'by',explosion:'br',teleport:'by',superjump:'by',invisibility:'br',spectate:'br',entityspam:'br',resourceinject:'br',manual:'bp'};
+
+// ══════════════════════════════════════════════════════
+//   CONNECT
+// ══════════════════════════════════════════════════════
+async function doConnect() {
+  const ip   = document.getElementById('serverIP').value.trim();
+  const pass = document.getElementById('serverPass').value;
+  const err  = document.getElementById('cerr');
+  const dot  = document.getElementById('cdot');
+  const stxt = document.getElementById('cstatus');
+  const btn  = document.getElementById('connectBtn');
+
+  if (!ip)   { err.textContent = '// ERROR: أدخل IP السيرفر'; return; }
+  if (!pass) { err.textContent = '// ERROR: أدخل كلمة المرور'; return; }
+
+  // Clean IP
+  const cleanIP = ip.replace(/^https?:\/\//,'').replace(/\/+$/,'');
+  BASE = 'http://' + cleanIP + '/ElectronMe';
+
+  err.textContent = '';
+  btn.textContent = '// CONNECTING...';
+  btn.classList.add('loading');
+  dot.className = 'cb-dot connecting';
+  stxt.textContent = 'جاري الاتصال بـ ' + cleanIP + ' ...';
+
+  try {
+    const r = await fetch(BASE + '/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pass })
+    });
+    const d = await r.json();
+
+    if (d.success) {
+      TOKEN = d.token;
+      dot.className = 'cb-dot ok';
+      stxt.textContent = 'متصل! جاري تحميل البيانات...';
+
+      setTimeout(() => {
+        document.getElementById('connectScreen').classList.add('gone');
+        document.getElementById('app').classList.add('on');
+        document.getElementById('tbServer').textContent = cleanIP;
+        refreshAll();
+        startClock();
+        refreshTimer = setInterval(refreshAll, 10000);
+      }, 600);
+    } else {
+      dot.className = 'cb-dot err';
+      stxt.textContent = 'فشل الاتصال';
+      err.textContent = '// ERROR: كلمة المرور خاطئة';
+      btn.textContent = '▶   اتصال بالسيرفر';
+      btn.classList.remove('loading');
+    }
+  } catch (e) {
+    dot.className = 'cb-dot err';
+    stxt.textContent = 'تعذر الاتصال';
+    err.textContent = '// ERROR: تعذر الوصول للسيرفر — تأكد من IP والبورت';
+    btn.textContent = '▶   اتصال بالسيرفر';
+    btn.classList.remove('loading');
+  }
+}
+
+function disconnect() {
+  clearInterval(refreshTimer);
+  TOKEN = ''; BASE = '';
+  document.getElementById('connectScreen').classList.remove('gone');
+  document.getElementById('app').classList.remove('on');
+  document.getElementById('cdot').className = 'cb-dot';
+  document.getElementById('cstatus').textContent = 'في انتظار الاتصال...';
+  document.getElementById('connectBtn').textContent = '▶   اتصال بالسيرفر';
+  document.getElementById('connectBtn').classList.remove('loading');
+  document.getElementById('cerr').textContent = '';
+}
+
+// ══════════════════════════════════════════════════════
+//   API
+// ══════════════════════════════════════════════════════
+async function api(path, method='GET', body=null) {
+  const h = {'Content-Type':'application/json','X-Panel-Password':TOKEN};
+  const opts = {method, headers:h};
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(BASE + path, opts);
+  return r.json();
+}
+
+async function refreshAll() {
+  try {
+    const [stats, bans, players, mon] = await Promise.all([
+      api('/api/stats'), api('/api/bans'), api('/api/players'), api('/api/monitor')
+    ]);
+
+    set('dTotal',   stats.total_bans     ?? 0);
+    set('dActive',  stats.active_bans    ?? 0);
+    set('dToday',   stats.today_bans     ?? 0);
+    set('dAuto',    stats.auto_bans      ?? 0);
+    set('dOnline',  stats.online_players ?? 0);
+    set('sOnline',  stats.online_players ?? 0);
+    set('sBans',    stats.active_bans    ?? 0);
+    set('liveCount',(stats.online_players ?? 0) + ' لاعب');
+
+    allBans    = Array.isArray(bans)    ? bans    : [];
+    allPlayers = Array.isArray(players) ? players : [];
+    monData    = Array.isArray(mon)     ? mon     : [];
+
+    renderBans(); renderRecentBans(); renderPlayers();
+    renderMonitor(); renderMap(); updateSel();
+  } catch(e) { toast('// فشل التحديث','er') }
+}
+
+// ══════════════════════════════════════════════════════
+//   MONITORING
+// ══════════════════════════════════════════════════════
+function setGrid(n, el) {
+  gridSize = n;
+  document.querySelectorAll('#page-monitoring .btn').forEach(b => {
+    if (['9','16','25'].includes(b.textContent)) {
+      b.className = 'btn btn-ghost btn-sm';
+    }
+  });
+  el.className = 'btn btn-glow btn-sm on';
+  document.getElementById('monGrid').className = 'mgrid mg' + n;
+  renderMonitor();
+}
+
+function renderMonitor() {
+  const g = document.getElementById('monGrid');
+  set('monCount', monData.length + ' لاعب');
+  if (!monData.length) {
+    g.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:50px;color:var(--text3);font-family:var(--mono);font-size:12px">// NO_PLAYERS_ONLINE</div>';
+    return;
+  }
+  g.innerHTML = monData.slice(0, gridSize).map(p => {
+    const hp = p.health||0, hpP = Math.min(100,(hp/200)*100);
+    const hpC = hpP>60?'#00e87a':hpP>30?'#ffb800':'#ff3b3b';
+    const fl = hp>200||(p.weapon||'').includes('⚠️');
+    return `<div class="mcell ${fl?'hot':''}" onclick="openPD(${p.id})">
+      <div class="mscreen">
+        ${p.screenshot
+          ? `<img class="mimg" src="${h(p.screenshot)}" onerror="this.style.display='none'" alt="">`
+          : `<div class="mnoss"><div class="mcorn">▣</div><div>NO_SCREENSHOT</div></div>`}
+      </div>
+      <div class="mtag ${p.isDead?'dead':fl?'hot':''}">[${p.id}] ${h(p.name||'?')}</div>
+      <button class="mssb" onclick="doSS(event,${p.id},'${h(p.name||'')}')" title="📷">📷</button>
+      <div class="minfo">
+        <div class="mhp">
+          <span style="color:${hpC};font-size:9px;font-weight:700;font-family:var(--mono)">HP:${hp}</span>
+          <div class="mhpbar"><div class="mhpfill" style="width:${hpP}%;background:${hpC}"></div></div>
+        </div>
+        <div style="font-size:8px;color:rgba(255,255,255,.35);font-family:var(--mono)">${h(p.weapon||'')}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function doSS(e, pid, name) {
+  e.stopPropagation();
+  const btn = e.currentTarget;
+  btn.textContent = '⏳'; btn.style.pointerEvents = 'none';
+  toast(`📷 SCREENSHOT ${name}...`, 'in');
+  const r = await api('/api/screenshot','POST',{player_id:pid});
+  if (r.success && r.url) {
+    btn.textContent = '✓';
+    const i = monData.findIndex(p => p.id == pid);
+    if (i !== -1) monData[i].screenshot = r.url;
+    renderMonitor();
+    showLB(r.url, name);
+  } else {
+    btn.textContent = '✕';
+    toast('// SCREENSHOT_FAILED: '+(r.error||''), 'er');
+    setTimeout(() => { btn.textContent='📷'; btn.style.pointerEvents=''; }, 2000);
+  }
+}
+
+function showLB(url, name) {
+  document.getElementById('lbimg').src = url;
+  document.getElementById('lbname').textContent = '// PLAYER: ' + name;
+  document.getElementById('lblink').href = url;
+  document.getElementById('lb').classList.add('on');
+}
+function closeLB() { document.getElementById('lb').classList.remove('on'); }
+
+// ══════════════════════════════════════════════════════
+//   MAP
+// ══════════════════════════════════════════════════════
+function toSvg(x, y) {
+  return { x: ((x+3000)/7000)*500, y: ((y+3000)/11000)*500 };
+}
+
+function renderMap() {
+  const dots = document.getElementById('mapDots');
+  const sb   = document.getElementById('mapSb');
+  let dh = '', lh = '<div style="padding:8px;border-bottom:1px solid rgba(0,200,255,.06);font-size:9px;font-weight:700;color:var(--text3);font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase">// PLAYERS_ON_MAP</div>';
+
+  monData.forEach(p => {
+    if (!p.x && !p.y) return;
+    const sv = toSvg(p.x, p.y);
+    const px = Math.min(95, Math.max(3, (sv.x/500)*100));
+    const py = Math.min(95, Math.max(3, (sv.y/500)*100));
+    const col = p.isDead ? '#4a6070' : p.health>150 ? '#00e87a' : p.health>80 ? '#ffb800' : '#ff3b3b';
+    const td = JSON.stringify({id:p.id,name:p.name,hp:p.health,weapon:p.weapon,ping:p.ping}).replace(/"/g,"'");
+
+    dh += `<div style="position:absolute;left:${px}%;top:${py}%;transform:translate(-50%,-50%);z-index:10;cursor:pointer"
+      onmouseenter="showTip(event,${td})" onmouseleave="hideTip()" onclick="openPD(${p.id})">
+      <div style="width:10px;height:10px;border-radius:50%;background:${col};border:1.5px solid rgba(255,255,255,.25);box-shadow:0 0 10px ${col}70;transition:transform .2s"
+        onmouseenter="this.style.transform='scale(1.8)'" onmouseleave="this.style.transform='scale(1)'"></div>
+      <div style="position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:7px;color:${col};font-family:var(--mono);white-space:nowrap;opacity:.7">[${p.id}]</div>
+    </div>`;
+
+    lh += `<div class="mrow" onclick="openPD(${p.id})">
+      <div class="mdot" style="background:${col};box-shadow:0 0 6px ${col}80"></div>
+      <div style="flex:1"><div style="font-size:11px;font-weight:700">[${p.id}] ${h(p.name||'')}</div><div style="font-size:9px;color:var(--text3);font-family:var(--mono)">HP:${p.health||0}</div></div>
+      <div style="font-size:9px;font-family:var(--mono);color:${(p.ping||0)<60?'#00e87a':(p.ping||0)<120?'#ffb800':'#ff3b3b'}">${p.ping||0}ms</div>
+    </div>`;
+  });
+
+  if (!monData.length) lh += '<div style="padding:30px;text-align:center;color:var(--text3);font-size:11px;font-family:var(--mono)">// NO_PLAYERS</div>';
+  dots.innerHTML = dh;
+  sb.innerHTML = lh;
+}
+
+function showTip(e, d) {
+  const t = document.getElementById('mapTip');
+  t.innerHTML = `<div style="color:var(--glow);font-weight:700">[${d.id}] ${h(d.name)}</div><div style="color:var(--text2);margin-top:4px">HP: ${d.hp} | PING: ${d.ping}ms</div><div style="color:var(--text3);font-size:10px;margin-top:2px">${h(d.weapon||'UNARMED')}</div>`;
+  t.style.left = e.currentTarget.style.left;
+  t.style.top  = e.currentTarget.style.top;
+  t.style.display = 'block';
+}
+function hideTip() { document.getElementById('mapTip').style.display='none'; }
+
+// ══════════════════════════════════════════════════════
+//   PLAYERS
+// ══════════════════════════════════════════════════════
+function openPD(pid) {
+  const p = monData.find(x=>x.id==pid) || allPlayers.find(x=>x.id==pid);
+  if (!p) { toast('// PLAYER_OFFLINE','er'); return; }
+  const hp = p.health||0, hpP = Math.min(100,(hp/200)*100);
+  const hpC = hpP>60?'#00e87a':hpP>30?'#ffb800':'#ff3b3b';
+  const panel = document.getElementById('pdPanel');
+  panel.style.display = 'block';
+  panel.innerHTML = `<div style="background:var(--ink3);border:1px solid var(--wire);border-radius:3px;padding:16px;border-left:2px solid var(--glow3)">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <div style="width:38px;height:38px;border-radius:2px;background:rgba(0,200,255,.06);border:1px solid var(--wire2);display:flex;align-items:center;justify-content:center;font-size:17px;font-family:var(--mono);color:var(--glow);font-weight:700">${p.id}</div>
+      <div><div style="font-size:14px;font-weight:800;color:#fff">${h(p.name||'')}</div><div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:2px">ID:${p.id} | ${h(p.license||'—')}</div></div>
+      <button class="btn btn-ghost btn-sm" style="margin-right:auto" onclick="document.getElementById('pdPanel').style.display='none'">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:12px">
+      <div style="background:rgba(0,0,0,.3);border:1px solid var(--wire);border-radius:2px;padding:8px 10px"><div style="font-size:9px;color:var(--text3);font-family:var(--mono);margin-bottom:2px">HP</div><div style="font-size:15px;font-weight:700;color:${hpC};font-family:var(--mono)">${hp}</div><div style="width:100%;height:2px;background:rgba(255,255,255,.06);border-radius:1px;margin-top:4px;overflow:hidden"><div style="height:100%;width:${hpP}%;background:${hpC}"></div></div></div>
+      <div style="background:rgba(0,0,0,.3);border:1px solid var(--wire);border-radius:2px;padding:8px 10px"><div style="font-size:9px;color:var(--text3);font-family:var(--mono);margin-bottom:2px">ARMOR</div><div style="font-size:15px;font-weight:700;color:var(--glow);font-family:var(--mono)">${p.armor||0}</div></div>
+      <div style="background:rgba(0,0,0,.3);border:1px solid var(--wire);border-radius:2px;padding:8px 10px"><div style="font-size:9px;color:var(--text3);font-family:var(--mono);margin-bottom:2px">PING</div><div style="font-size:15px;font-weight:700;color:${(p.ping||0)<60?'#00e87a':(p.ping||0)<120?'#ffb800':'#ff3b3b'};font-family:var(--mono)">${p.ping||0}ms</div></div>
+      <div style="background:rgba(0,0,0,.3);border:1px solid var(--wire);border-radius:2px;padding:8px 10px"><div style="font-size:9px;color:var(--text3);font-family:var(--mono);margin-bottom:2px">WEAPON</div><div style="font-size:11px;font-weight:700;font-family:var(--mono);color:var(--text)">${h(p.weapon||'—')}</div></div>
+      <div style="background:rgba(0,0,0,.3);border:1px solid var(--wire);border-radius:2px;padding:8px 10px"><div style="font-size:9px;color:var(--text3);font-family:var(--mono);margin-bottom:2px">VEHICLE</div><div style="font-size:11px;font-weight:700;font-family:var(--mono);color:var(--text)">${p.inVeh?h(p.vehName||'')+'<br><span style="font-size:9px;color:var(--text3)">'+p.vehSpeed+'KMH</span>':'—'}</div></div>
+    </div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap">
+      <button class="btn btn-glow btn-sm" onclick="doSSById(${p.id},'${h(p.name||'')}')">📷 SCREENSHOT</button>
+      <button class="btn btn-warn btn-sm" onclick="showKickMod(${p.id},'${h(p.name||'')}')">👢 KICK</button>
+      <button class="btn btn-hot btn-sm" onclick="qBan(${p.id},'${h(p.name||'')}')">⊗ BAN</button>
+    </div>
+  </div>`;
+  window.scrollTo(0,0);
+}
+
+function renderPlayers() {
+  const q = (document.getElementById('psrch')?.value||'').toLowerCase();
+  const tb = document.getElementById('playersTable');
+  let data = monData.length ? monData : allPlayers;
+  if (q) data = data.filter(p=>h(p.name).toLowerCase().includes(q));
+  if (!data.length) { tb.innerHTML='<tr><td colspan="8" class="te">// NO_PLAYERS_ONLINE</td></tr>'; return; }
+  tb.innerHTML = data.map(p => {
+    const hp=p.health||0, hpC=hp>150?'#00e87a':hp>80?'#ffb800':'#ff3b3b';
+    return `<tr>
+      <td style="color:var(--glow);font-weight:700;font-family:var(--mono)">${p.id}</td>
+      <td style="font-weight:700">${h(p.name||'')}</td>
+      <td><div style="display:flex;align-items:center;gap:5px"><span style="color:${hpC};font-family:var(--mono);font-size:11px">${hp}</span><div style="width:30px;height:2px;background:rgba(255,255,255,.06);border-radius:1px;overflow:hidden"><div style="height:100%;width:${Math.min(100,(hp/200)*100)}%;background:${hpC};border-radius:1px"></div></div></div></td>
+      <td style="color:var(--glow);font-family:var(--mono)">${p.armor||0}</td>
+      <td><span class="bx ${(p.weapon||'').includes('⚠️')?'br':'bgr'}" style="font-size:9px">${h(p.weapon||'—')}</span></td>
+      <td style="color:var(--text2);font-size:11px;font-family:var(--mono)">${p.inVeh?h(p.vehName||''):'—'}</td>
+      <td style="font-family:var(--mono);color:${(p.ping||0)<60?'#00e87a':(p.ping||0)<120?'#ffb800':'#ff3b3b'}">${p.ping||0}</td>
+      <td><div style="display:flex;gap:3px">
+        <button class="btn btn-glow btn-sm" onclick="doSSById(${p.id},'${h(p.name||'')}')">📷</button>
+        <button class="btn btn-warn btn-sm" onclick="showKickMod(${p.id},'${h(p.name||'')}')">👢</button>
+        <button class="btn btn-hot btn-sm" onclick="qBan(${p.id},'${h(p.name||'')}')">⊗</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+async function doSSById(pid, name) {
+  toast(`📷 SCREENSHOT ${name}...`, 'in');
+  const r = await api('/api/screenshot','POST',{player_id:pid});
+  if (r.success && r.url) showLB(r.url, name);
+  else toast('// FAILED: '+(r.error||''), 'er');
+}
+
+// ══════════════════════════════════════════════════════
+//   BANS
+// ══════════════════════════════════════════════════════
+function setBF(f, el) {
+  banFilter = f;
+  document.querySelectorAll('#page-bans .ftab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  renderBans();
+}
+
+function renderBans() {
+  const q = (document.getElementById('bsrch')?.value||'').toLowerCase();
+  let data = [...allBans];
+  if (banFilter==='active')  data=data.filter(b=>b.active);
+  if (banFilter==='expired') data=data.filter(b=>!b.active);
+  if (banFilter==='auto')    data=data.filter(b=>b.banned_by==='AntiCheat');
+  if (banFilter==='manual')  data=data.filter(b=>b.banned_by!=='AntiCheat');
+  if (q) data=data.filter(b=>[b.name,b.reason,b.detection,b.license].some(v=>(v||'').toLowerCase().includes(q)));
+  const tb = document.getElementById('bansTable');
+  if (!data.length) { tb.innerHTML='<tr><td colspan="10" class="te">// NO_BANS_FOUND</td></tr>'; return; }
+  tb.innerHTML = data.map(b => {
+    const det = b.detection||'unknown';
+    return `<tr>
+      <td style="color:var(--text3);font-family:var(--mono);font-size:10px">#${b.id}</td>
+      <td><div style="font-weight:700">${h(b.name||'')}</div><div style="font-size:9px;color:var(--text3);font-family:var(--mono)">${h(b.ip||'')}</div></td>
+      <td><span class="bx ${DC[det]||'bgr'}" style="font-size:9px">${DL[det]||det}</span></td>
+      <td style="color:var(--text2);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px" title="${h(b.reason||'')}">${h(b.reason||'—')}</td>
+      <td style="font-family:var(--mono);font-size:9px;color:var(--text3)">${(b.license||'').replace('license:','').slice(0,12)}…</td>
+      <td style="font-size:10px;color:#c084fc;font-family:var(--mono)">${h(b.discord||'—')}</td>
+      <td><span class="bx ${b.banned_by==='AntiCheat'?'bb':'by'}" style="font-size:9px">${h(b.banned_by||'')}</span></td>
+      <td style="font-size:10px;color:var(--text3);font-family:var(--mono)">${(b.ban_date||'').slice(0,16)}</td>
+      <td><span class="bx ${b.active?'br':'bg'}" style="font-size:9px">${b.active?'ACTIVE':'EXPIRED'}</span></td>
+      <td>${b.active?`<button class="btn btn-safe btn-sm" onclick="askUnban(${b.id},'${h(b.name||'')}')">UNBAN</button>`:'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderRecentBans() {
+  const tb = document.getElementById('recentBans');
+  const recent = [...allBans].reverse().slice(0,6);
+  if (!recent.length) { tb.innerHTML='<tr><td colspan="6" class="te">// NO_BANS</td></tr>'; return; }
+  tb.innerHTML = recent.map(b => {
+    const det=b.detection||'unknown';
+    return `<tr>
+      <td style="color:var(--text3);font-family:var(--mono);font-size:10px">#${b.id}</td>
+      <td style="font-weight:700">${h(b.name||'')}</td>
+      <td><span class="bx ${DC[det]||'bgr'}" style="font-size:9px">${DL[det]||det}</span></td>
+      <td style="font-size:10px;color:var(--text3);font-family:var(--mono)">${(b.ban_date||'').slice(0,16)}</td>
+      <td><span class="bx ${b.active?'br':'bg'}" style="font-size:9px">${b.active?'ACTIVE':'EXPIRED'}</span></td>
+      <td>${b.active?`<button class="btn btn-safe btn-sm" onclick="askUnban(${b.id},'${h(b.name||'')}')">UNBAN</button>`:'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════
+//   ACTIONS
+// ══════════════════════════════════════════════════════
+function askUnban(id, name) {
+  pendingUnban = id;
+  set('unbanTxt', `// UNBAN PLAYER: "${name}" (BAN_ID: #${id})`);
+  document.getElementById('unbanMod').classList.add('on');
+}
+async function confirmUnban() {
+  closeMod('unbanMod');
+  const r = await api('/api/unban','POST',{id:pendingUnban});
+  if (r.success) { toast('// UNBAN_SUCCESS','ok'); await refreshAll(); }
+  else toast('// UNBAN_FAILED','er');
+}
+
+function showKickMod(pid, name) {
+  pendingKick = pid;
+  set('kickTxt', `// KICK_TARGET: [${pid}] ${name}`);
+  document.getElementById('kickReason').value = '';
+  document.getElementById('kickMod').classList.add('on');
+}
+async function confirmKick() {
+  closeMod('kickMod');
+  const reason = document.getElementById('kickReason').value || 'Kicked by admin';
+  const r = await api('/api/kick','POST',{player_id:pendingKick,reason});
+  if (r.success) { toast('// KICK_SUCCESS','wn'); await refreshAll(); }
+  else toast('// KICK_FAILED: '+(r.error||''),'er');
+}
+
+function setBT(t, el) {
+  banType = t;
+  document.querySelectorAll('#page-manualban .ftab').forEach(x=>x.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('bof').style.display = t==='online'  ? '' : 'none';
+  document.getElementById('bff').style.display = t==='offline' ? '' : 'none';
+}
+
+async function doManualBan() {
+  const reason = document.getElementById('breason').value.trim();
+  if (!reason) { toast('// ERROR: أدخل سبب الباند','er'); return; }
+  let body = {reason};
+  if (banType==='online') {
+    const pid = document.getElementById('bps').value;
+    if (!pid) { toast('// ERROR: اختر لاعب','er'); return; }
+    body.player_id = pid;
+  } else {
+    const lic = document.getElementById('blic').value.trim();
+    if (!lic) { toast('// ERROR: أدخل License','er'); return; }
+    body.license = lic;
+    body.name = document.getElementById('bnm').value.trim() || 'OFFLINE';
+  }
+  const r = await api('/api/ban','POST',body);
+  if (r.success) { toast('// BAN_EXECUTED','ok'); document.getElementById('breason').value=''; await refreshAll(); }
+  else toast('// BAN_FAILED','er');
+}
+
+function qBan(pid, name) {
+  nav('manualban', document.querySelector('.sb-item:nth-child(2)'));
+  setBT('online', document.getElementById('bto'));
+  setTimeout(()=>document.getElementById('bps').value=pid, 200);
+  toast(`// TARGET_SELECTED: ${name}`, 'in');
+}
+
+function updateSel() {
+  const s = document.getElementById('bps');
+  const v = s.value;
+  s.innerHTML = '<option value="">-- اختر لاعب --</option>';
+  (monData.length?monData:allPlayers).forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.id; o.textContent = `[${p.id}] ${p.name||''}`;
+    s.appendChild(o);
+  });
+  s.value = v;
+}
+
+// ══════════════════════════════════════════════════════
+//   NAV
+// ══════════════════════════════════════════════════════
+const PT = {dashboard:'◈ DASHBOARD',players:'◉ PLAYERS',monitoring:'▣ LIVE_MONITOR',map:'◎ MAP_VIEW',bans:'⊗ BAN_LIST',manualban:'⊘ EXECUTE_BAN'};
+function nav(id, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('on'));
+  document.getElementById('page-'+id)?.classList.add('on');
+  el?.classList.add('on');
+  if (id==='map') setTimeout(renderMap, 50);
+  if (id==='monitoring') renderMonitor();
+  if (id==='players') renderPlayers();
+  if (id==='bans') renderBans();
+}
+
+// ══════════════════════════════════════════════════════
+//   HELPERS
+// ══════════════════════════════════════════════════════
+function h(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') }
+function set(id,v){ const e=document.getElementById(id); if(e) e.textContent=v }
+function closeMod(id){ document.getElementById(id)?.classList.remove('on') }
+function toast(msg, type='in') {
+  const w=document.getElementById('toasts');
+  const el=document.createElement('div');
+  const cls={ok:'t-ok',er:'t-er',in:'t-in',wn:'t-wn'};
+  el.className='toast '+(cls[type]||'t-in');
+  el.textContent=msg;
+  w.appendChild(el);
+  setTimeout(()=>el.remove(), 3500);
+}
+
+function startClock() {
+  setInterval(() => {
+    const now = new Date();
+    set('tbTime', now.toLocaleTimeString('ar') + ' // ' + now.toLocaleDateString('ar'));
+  }, 1000);
+}
+
+// Enter on connect screen
+document.getElementById('serverIP').addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('serverPass').focus() });
+document.getElementById('serverPass').addEventListener('keydown', e=>{ if(e.key==='Enter') doConnect() });
+
+// Load saved IP
+const savedIP = localStorage.getItem('ac_server_ip');
+if (savedIP) document.getElementById('serverIP').value = savedIP;
+document.getElementById('serverIP').addEventListener('change', e => localStorage.setItem('ac_server_ip', e.target.value));
+</script>
+</body>
+</html>
